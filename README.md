@@ -2,6 +2,8 @@
 
 **Tell it your credit card and your points. It plans the trip, and books it.**
 
+**Live demo:** https://pointpilot-alpha.vercel.app
+
 Millions of people sit on credit-card reward points (HDFC Infinia, Axis Atlas, Amex, Chase…) and either let them expire or burn them at ₹1 per point in the bank's portal. Getting real value means knowing transfer partners and ratios, hunting for award seats, and matching hotels. That's hours of work most people never do.
 
 PointPilot is an AI agent that does all of it in one conversation:
