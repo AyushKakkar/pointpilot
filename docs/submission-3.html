@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Submission-3 — Design the Conversation Flow — PointPilot</title>
+<style>
+  @page { size: A4; margin: 11mm 12mm 10mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 8.3pt; line-height: 1.28; color: #1a1f2e; }
+  .page { page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  h1 { font-size: 15pt; margin: 0; letter-spacing: -0.2px; color: #0f1a3a; }
+  h2 { font-size: 10pt; margin: 6px 0 3px; color: #0f1a3a; border-bottom: 1.5px solid #e2b04a; padding-bottom: 2px; }
+  h2 .w { float: right; font-weight: 500; color: #8a6a1f; font-size: 8.4pt; padding-top: 1px; }
+  h3 { font-size: 8.9pt; margin: 6px 0 3px; color: #0f1a3a; }
+  p { margin: 2px 0 4px; }
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 5px 0 4px; font-size: 8.6pt; }
+  .meta b { color: #0f1a3a; }
+  .sub { color: #5a6378; font-size: 8.4pt; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.7pt; line-height: 1.25; }
+  th { background: #0f1a3a; color: #fff; text-align: left; font-weight: 600; padding: 3px 5px; }
+  td { border-bottom: 1px solid #dfe3ec; padding: 2.5px 5px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f6f7fb; }
+  .q { color: #2b3550; font-style: italic; }
+  .tag { display: inline-block; font-size: 7pt; font-weight: 700; color: #8a6a1f; background: #fbf1da; border-radius: 3px; padding: 0 4px; margin-right: 3px; font-style: normal; }
+  ol.journey { margin: 2px 0 2px 16px; padding: 0; }
+  ol.journey li { margin: 1px 0; }
+  ul.tight { margin: 2px 0 2px 14px; padding: 0; }
+  ul.tight li { margin: 1.5px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .box { border: 1px solid #dfe3ec; border-radius: 5px; padding: 5px 7px; background: #fafbfd; }
+  .bot { color: #0f1a3a; }
+  .fig { border: 1px solid #dfe3ec; border-radius: 6px; padding: 4px; margin-top: 2px; }
+  .cap { font-size: 7.6pt; color: #5a6378; margin: 2px 2px 0; }
+  .say { font-style: italic; color: #2b3550; }
+  .k { font-weight: 700; color: #0f1a3a; }
+</style>
+</head>
+<body>
+
+<!-- ======================= PAGE 1 ======================= -->
+<div class="page">
+  <h1>Submission-3: Design the Conversation Flow</h1>
+  <div class="sub">Applied AI Challenge · UG DSAI 2030 · Total marks 10 · Weightage 10%</div>
+  <div class="meta">
+    <b>Team Name:</b><span>Protocol</span>
+    <b>Chatbot Title/Name (working):</b><span><b>PointPilot</b> — “Your card points → a fully planned trip” &nbsp;·&nbsp; prototype: github.com/SakshamJain17/Protocol</span>
+  </div>
+  <p><b>What it does:</b> PointPilot is an AI travel agent (an LLM with tool calls) for people who collect credit-card reward points (HDFC Infinia, Axis Atlas, Amex, Chase…). It asks for the card, the balance and the trip the user wants. It then searches award flights and hotels, picks the transfer partner that gets the most value per point, builds a day-by-day itinerary, and books only after the user gives explicit consent.</p>
+
+  <h2>1. User Intents &amp; Scenarios <span class="w">20%</span></h2>
+  <table>
+    <tr><th style="width:17%">Intent</th><th style="width:50%">Example user queries (different phrasings)</th><th>What the bot needs / does</th></tr>
+    <tr><td><b>I1 · Plan a trip with points</b> (primary)</td><td class="q">“I have 3 lakh Infinia points, plan Vietnam in June” · “Where can I go with 1.5L Axis miles?” · “Use my Amex points for a 5-night Bali honeymoon”</td><td>Slots: card, points, destination, dates, origin, nights, flexibility, travelers, hotel ★ → retrieval pipeline → plan</td></tr>
+    <tr><td><b>I2 · Points value &amp; transfer advice</b> (FAQ)</td><td class="q">“What are my HDFC points worth?” · “Should I move points to Marriott or use SmartBuy?” · “What’s the Axis → KrisFlyer ratio?”</td><td>Retrieval over the card &amp; loyalty knowledge base → answer with source → offer to plan</td></tr>
+    <tr><td><b>I3 · Modify the plan</b></td><td class="q">“Make it 4-star” · “Can we leave a day later?” · “Show me business class instead”</td><td>Update one slot → re-search → new plan (loop, not a new branch)</td></tr>
+    <tr><td><b>I4 · Book / confirm</b></td><td class="q">“Yes, book it” · “Go ahead with the Air India one” · “Book only the flight for now”</td><td>Consent check → transfer points → book → PNR</td></tr>
+    <tr><td><b>I5 · Manage booking / get a human</b></td><td class="q">“Cancel my Hanoi hotel” · “My points transfer hasn’t arrived” · “Can I talk to a person?”</td><td>Fetch booking → self-serve change, or escalate to a human expert</td></tr>
+  </table>
+
+  <h3>User journey S1: greeting → booked trip (Riya, Delhi, HDFC Infinia)</h3>
+  <ol class="journey">
+    <li><b>Greet:</b> <span class="q">“hi”</span> → bot introduces itself in one line and asks which card she uses.</li>
+    <li><b>Card:</b> <span class="q">“HDFC Infinia”</span> → <i>lookup_card</i> (Card KB) → bot confirms her transfer partners (Air India, KrisFlyer, Marriott…).</li>
+    <li><b>Points + goal:</b> <span class="q">“3 lakh, want Vietnam in June”</span> → three slots filled from one message, so nothing is asked twice.</li>
+    <li><b>Missing slots, 1–2 per turn:</b> from Delhi · 7 nights · flexible ±3 days · 2 travelers · 5★.</li>
+    <li><b>Retrieval:</b> award flight search (±3 days) → hotel search (5★, card partners flagged) → points optimizer.</li>
+    <li><b>Plan + CTA:</b> Air India DEL→HAN nonstop, 13–20 Jun, paid by moving 54k points to Air India (₹2.13/pt vs ₹1 on the bank portal). Hotel via the bank portal. ₹12,410 cash, 1.37L points left, day-by-day itinerary. Buttons: <b>Book it / Change something</b>.</li>
+    <li><b>Change loop:</b> <span class="q">“make it 4-star”</span> → re-search hotels only → updated plan.</li>
+    <li><b>Consent → action:</b> <span class="q">“yes, book it”</span> → bot restates the irreversible transfer and Riya confirms → booking → PNR + hotel confirmation + points left → “Anything else?”</li>
+  </ol>
+  <p><span class="tag">S2</span>FAQ that turns into a plan: <span class="q">“Is Marriott a good transfer?”</span> → answer with source → “Want me to price a stay with it?” → I1. &nbsp;<span class="tag">S3</span>Support: <span class="q">“refund my hotel”</span> → fetch booking → not self-serve → human expert.</p>
+
+  <h2>2. Conversation Flow Design <span class="w">50% · diagram: Figure 1, page 2</span></h2>
+  <ul class="tight">
+    <li><span class="k">Knowledge retrieval pathways.</span> (a) <b>Card KB</b>: partners, ratios, portal value, T&amp;Cs, used by <i>lookup_card</i> and FAQ answers (RAG). (b) <b>Award inventory</b>. (c) <b>Hotel inventory</b>. (d) The <b>optimizer</b> combines a–c and picks the redemption with the highest value per point. Answers cite their source. If retrieval confidence is low, the bot asks a clarifying question instead of guessing.</li>
+    <li><span class="k">Conditionals:</span> the intent router, “all slots filled?”, “options found &amp; points enough?”, “user reply: book or change?”, “booking succeeded?”, retrieval confidence, and “self-serve change?”.</li>
+    <li><span class="k">Cyclic flows (all capped):</span> slot-filling loop, change-plan loop, relax-and-retry loop (max 2), clarify loop (max 1), reprompt loop (max 2).</li>
+    <li><span class="k">Fallback &amp; failsafe:</span> unclear input → reprompt → quick-reply menu → human. A tool or API error → retry once → cached estimate, clearly labelled → human.</li>
+    <li><span class="k">Human-in-the-loop:</span> (1) the user must explicitly confirm before any irreversible point transfer or booking. (2) A human travel expert handles refunds, disputes and repeated failures, and receives the full context so the user never has to repeat themselves.</li>
+    <li><span class="k">No dead ends, no branch-maxxing:</span> every node leads to a next step, a loop back, END or the human expert. Plan changes reuse one loop instead of separate branches, and each decision has at most 4 exits.</li>
+    <li><span class="k">Escalation to action:</span> every bot turn ends with a call to action (“Plan / Book / Change”). FAQ answers feed into the planning flow, and confirmation is the step that triggers the actual booking.</li>
+  </ul>
+  <h2>3. Persona Alignment <span class="w">20%</span></h2>
+  <p><b>Persona: “the savvy travel-hacker friend”</b>: warm, sharp and honest about trade-offs. <b>Voice rules:</b> uses the user’s currency (₹/$) and the one number that matters (value per point) · asks at most 2 questions per turn · explains <i>why</i> (“twice what the portal gives”) · always asks before spending points · at most one exclamation mark per reply · explains any jargon it uses.</p>
+  <table>
+    <tr><th style="width:17%">Moment</th><th>PointPilot says</th></tr>
+    <tr><td>Greeting</td><td class="say">“Hey! I’m PointPilot. I turn card points into full trips. Which card do you collect points on?”</td></tr>
+    <tr><td>Presenting the plan</td><td class="say">“Good news: your 3L Infinia points cover most of Vietnam. Moving 54k to Air India gets you nonstop flights at ₹2.13/pt, twice what SmartBuy gives, and you pay just ₹12,410 in taxes. Book it, or tweak something?”</td></tr>
+    <tr><td>Short on points</td><td class="say">“You’re about 36k points short for business. Two options: economy with points to spare, or business with a ₹9,800 cash top-up. Which feels better?”</td></tr>
+    <tr><td>Consent before action</td><td class="say">“Quick check before I move anything: transferring 54,000 points to Air India can’t be undone. Shall I go ahead?”</td></tr>
+  </table>
+
+</div>
+
+<!-- ======================= PAGE 2 ======================= -->
+<div class="page">
+  <div class="fig">
+    <svg id="flow" viewBox="0 0 760 612" width="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div class="cap"><b>Figure 1.</b> PointPilot conversation flow. Columns are the four routes out of the intent router. Circled letters are jump connectors: <b>A</b> = Extract slots, <b>I</b> = Intent router, <b>H</b> = Human expert. S1–S3 mark the scenarios from §1.</div>
+
+  <h2>4. Edge Cases &amp; Fallbacks <span class="w">10%</span></h2>
+  <table>
+    <tr><th style="width:17%">Situation</th><th style="width:22%">How it’s detected</th><th>PointPilot’s response</th></tr>
+    <tr><td>Unclear input</td><td>Low intent confidence</td><td class="say">“I didn’t quite catch that. I can plan a trip with your points, tell you what they’re worth, or help with a booking. Which one?” <span style="font-style:normal">→ 2nd miss: quick-reply menu → 3rd: human expert (<b>fallback path</b>, Fig. 1, column D).</span></td></tr>
+    <tr><td>Unrelated request</td><td>Off-topic classifier</td><td class="say">“That’s outside my lane. I’m all about getting value from your points. Want to see where 3L points can take you?”</td></tr>
+    <tr><td>Repeats the same question</td><td>Similarity to the last 3 turns &gt; 0.9</td><td>Answers again, shorter and from a different angle with an example, then asks what is unclear. On the 3rd repeat it offers a human expert.</td></tr>
+    <tr><td>Incomplete info</td><td>Slot tracker</td><td>Asks only for the missing slots, 1–2 at a time, and suggests defaults: <span class="say">“Shall I assume 1 traveler, economy?”</span> Never re-asks a slot it already has.</td></tr>
+    <tr><td>Invalid / impossible</td><td>Validation rules</td><td>Unsupported card, a date in the past or a tiny balance → explains the problem and offers the nearest valid option (the list of supported cards, next June).</td></tr>
+    <tr><td>No seats / API down</td><td>Optimizer / tool error</td><td>Relaxes dates or hotel class, or part-pays in cash (max 2 tries). For errors: retry once → cached estimate, labelled as such → human expert.</td></tr>
+  </table>
+</div>
+
+<script>
+(function () {
+  const svg = document.getElementById("flow");
+  const NS = "http://www.w3.org/2000/svg";
+  const C = { navy: "#0f1a3a", gold: "#e2b04a", line: "#56607a", act: "#eef2fb", dec: "#fff6e0", hitl: "#efe6fb", hitlS: "#7b4fc9", fs: "#fde9e1", fsS: "#d0643a", end: "#e3f6f1", endS: "#2f9e84", note: "#f3f4f7" };
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+
+  const defs = el("defs", {});
+  const m = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10 z", fill: C.line }, m);
+
+  function text(x, y, lines, opts = {}) {
+    const size = opts.size || 9.2, lh = size * 1.18;
+    const t = el("text", { x, y: y - ((lines.length - 1) * lh) / 2 + size * 0.34, "text-anchor": opts.anchor || "middle", "font-size": size, "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif", fill: opts.fill || C.navy, "font-weight": opts.weight || 400 });
+    lines.forEach((ln, i) => { const s = el("tspan", { x, dy: i === 0 ? 0 : lh }, t); s.textContent = ln; });
+    return t;
+  }
+  function box(x, y, w, h, lines, o = {}) {
+    el("rect", { x, y, width: w, height: h, rx: o.rx ?? 5, fill: o.fill || C.act, stroke: o.stroke || "#9aa6c4", "stroke-width": o.sw || 1, "stroke-dasharray": o.dash || "" });
+    text(x + w / 2, y + h / 2, lines, { size: o.size, weight: o.weight, fill: o.textFill });
+  }
+  function diamond(cx, cy, w, h, lines) {
+    el("polygon", { points: `${cx},${cy - h / 2} ${cx + w / 2},${cy} ${cx},${cy + h / 2} ${cx - w / 2},${cy}`, fill: C.dec, stroke: C.gold, "stroke-width": 1.2 });
+    text(cx, cy, lines, { size: 8.8, weight: 600 });
+  }
+  function arrow(pts, label, lp, o = {}) {
+    el("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: o.color || C.line, "stroke-width": 1.1, "stroke-dasharray": o.dash || "", "marker-end": o.noHead ? "" : "url(#ar)" });
+    if (label) text(lp[0], lp[1], [label], { size: 7.8, fill: o.lc || "#6b5418", weight: 600, anchor: o.anchor || "middle" });
+  }
+  function conn(cx, cy, letter, color) {
+    el("circle", { cx, cy, r: 8, fill: "#fff", stroke: color || C.navy, "stroke-width": 1.3 });
+    text(cx, cy, [letter], { size: 8.5, weight: 700, fill: color || C.navy });
+  }
+  function tag(x, y, s) {
+    el("rect", { x, y, width: 18, height: 11, rx: 2, fill: "#fbf1da" });
+    text(x + 9, y + 5.5, [s], { size: 7.2, weight: 700, fill: "#8a6a1f" });
+  }
+
+  // ---- top row
+  box(8, 10, 108, 30, ["User message"], { fill: C.end, stroke: C.endS, rx: 15, weight: 600 });
+  arrow([[116, 25], [146, 25]]);
+  box(146, 10, 178, 30, ["Greet (first turn) + classify intent", "(LLM router · I1–I5)"], { size: 8.6 });
+  arrow([[324, 25], [352, 25]]);
+  diamond(392, 25, 80, 34, ["Intent?"]);
+  conn(318, 48, "I");
+  arrow([[326, 48], [338, 48], [338, 40]], null, null, { noHead: true });
+  box(450, 4, 302, 42, ["GLOBAL INTERRUPTS (any step): “start over” → reset slots ·", "“talk to a human” → H · repeated question → re-answer shorter", "+ next step · every bot turn ends with a CTA"], { fill: C.note, stroke: "#c3c8d6", size: 7.9 });
+
+  // bus
+  arrow([[392, 42], [392, 60]], null, null, { noHead: true });
+  arrow([[120, 60], [682, 60]], null, null, { noHead: true });
+  arrow([[120, 60], [120, 78]], "I1 / I3 / I4", [158, 70]);
+  arrow([[395, 60], [395, 78]], "I2 · FAQ", [426, 70]);
+  arrow([[530, 60], [530, 78]], "I5 · booking", [566, 70]);
+  arrow([[682, 60], [682, 78]], "unclear / off-topic", [712, 70]);
+  tag(25, 64, "S1"); tag(340, 64, "S2"); tag(475, 64, "S3");
+
+  // ---- column A: plan trip
+  box(25, 78, 190, 34, ["Extract slots from message: card · points · where", "when · from · nights · flex · pax · hotel ★"], { size: 8.2 });
+  conn(14, 95, "A", C.navy);
+  arrow([[120, 112], [120, 122]]);
+  diamond(120, 142, 128, 40, ["All slots", "filled?"]);
+  arrow([[184, 142], [228, 142]], "No", [204, 136]);
+  box(228, 120, 92, 44, ["Ask only 1–2", "missing slots", "(suggest defaults)"], { size: 8.2 });
+  arrow([[274, 120], [274, 95], [215, 95]], "loop", [290, 104]);
+  arrow([[120, 162], [120, 186]], "Yes", [114, 170], { anchor: "end" });
+
+  // retrieval pipeline group
+  el("rect", { x: 20, y: 178, width: 300, height: 114, rx: 7, fill: "none", stroke: C.navy, "stroke-dasharray": "4 3", "stroke-width": 1 });
+  el("rect", { x: 130, y: 172, width: 150, height: 12, fill: "#fff" });
+  text(205, 178, ["KNOWLEDGE RETRIEVAL PIPELINE"], { size: 7.8, weight: 700 });
+  box(30, 190, 135, 40, ["lookup_card → Card KB", "(partners, ratios, ₹/pt)"], { size: 8.2 });
+  box(178, 190, 135, 40, ["search_award_flights", "(± 3 days if flexible)"], { size: 8.2 });
+  box(30, 244, 135, 40, ["search_hotels", "(★ filter, card partners)"], { size: 8.2 });
+  box(178, 244, 135, 40, ["build_points_plan", "(optimizer: max value/pt)"], { size: 8.2 });
+  arrow([[165, 210], [178, 210]]);
+  arrow([[245, 230], [245, 237], [97, 237], [97, 244]]);
+  arrow([[165, 264], [178, 264]]);
+  arrow([[245, 284], [245, 292], [120, 292], [120, 300]]);
+
+  diamond(120, 320, 140, 40, ["Options found &", "points enough?"]);
+  arrow([[190, 320], [228, 320]], "No", [208, 314]);
+  box(228, 300, 92, 46, ["Relax: ±dates,", "lower ★, part-pay", "cash (max 2) · else H"], { size: 7.9 });
+  arrow([[300, 300], [300, 292]], "retry", [316, 297]);
+  arrow([[120, 340], [120, 356]], "Yes", [134, 348]);
+  box(25, 356, 190, 40, ["Present plan: flight, hotel, transfer steps,", "cash, ₹/pt, day-by-day itinerary", "CTA: Book it · Change something"], { size: 8.1 });
+  arrow([[120, 396], [120, 408]]);
+  diamond(120, 427, 120, 38, ["User reply?"]);
+  arrow([[180, 427], [236, 427]], "Change (I3)", [208, 421]);
+  conn(244, 427, "A");
+  text(256, 441, ["update slot → loop"], { size: 7.6, anchor: "start", fill: "#5a6378" });
+  arrow([[120, 446], [120, 462]], "Book (I4)", [148, 455]);
+  box(25, 462, 190, 38, ["HUMAN-IN-THE-LOOP: user explicitly confirms", "irreversible transfer + traveler names"], { fill: C.hitl, stroke: C.hitlS, size: 8.1, weight: 600 });
+  arrow([[120, 500], [120, 512]]);
+  box(25, 512, 190, 28, ["Transfer points + book via airline/hotel APIs"], { size: 8.2 });
+  arrow([[120, 540], [120, 552]]);
+  diamond(120, 570, 100, 36, ["Success?"]);
+  arrow([[170, 570], [222, 570]], "Yes", [196, 564]);
+  box(222, 548, 100, 46, ["Confirm: PNR, hotel #,", "points left →", "“Anything else?” END"], { fill: C.end, stroke: C.endS, size: 7.9, rx: 10 });
+  arrow([[70, 570], [40, 570], [40, 600], [146, 600]], "No", [52, 564]);
+  text(48, 594, ["retry alt. seat once → else"], { size: 7.6, anchor: "start", fill: "#5a6378" });
+  conn(155, 600, "H", C.hitlS);
+
+  // ---- column B: FAQ / retrieval
+  box(338, 78, 116, 42, ["RAG over card &", "loyalty KB (T&Cs,", "ratios, devaluations)"], { size: 8.1 });
+  arrow([[396, 120], [396, 128]]);
+  diamond(396, 146, 112, 36, ["Confident?", "(≥ 0.7)"]);
+  arrow([[396, 164], [396, 180]], "Yes", [409, 172]);
+  box(338, 180, 116, 44, ["Answer + cite source", "CTA: “Plan a trip", "with this?” → A"], { size: 8.1 });
+  arrow([[340, 146], [332, 146], [332, 254], [338, 254]], "No", [336, 139], { anchor: "end" });
+  box(338, 234, 116, 40, ["Ask 1 clarifying", "question (max 1×)", "still unsure → H"], { size: 8.1 });
+  arrow([[454, 254], [462, 254], [462, 99], [454, 99]]);
+
+  // ---- column C: manage booking
+  box(476, 78, 108, 36, ["Fetch booking", "(PNR / email)"], { size: 8.2 });
+  arrow([[530, 114], [530, 126]]);
+  diamond(530, 145, 104, 38, ["Self-serve", "change?"]);
+  arrow([[530, 164], [530, 180]], "Yes", [543, 172]);
+  box(476, 180, 108, 44, ["Confirm with user →", "execute → END"], { size: 8.2, fill: C.end, stroke: C.endS });
+  arrow([[530, 126 + 0], [530, 126]], null, null, { noHead: true });
+  arrow([[530, 164], [530, 164]], null, null, { noHead: true });
+  arrow([[582, 145], [594, 145], [594, 232], [540, 232]], "No", [586, 192], { anchor: "start" });
+  conn(530, 236, "H", C.hitlS);
+
+  // ---- column D: fallback
+  box(612, 76, 140, 48, ["FALLBACK: reprompt", "“I can plan trips, value points,", "manage bookings”", "+ 3 example asks"], { size: 7.9, fill: C.fs, stroke: C.fsS });
+  arrow([[682, 124], [682, 130]]);
+  diamond(682, 148, 112, 36, ["Understood", "now?"]);
+  arrow([[738, 148], [743, 148]], null, null, { noHead: true });
+  text(733, 140, ["Yes"], { size: 7.8, weight: 600, fill: "#6b5418" });
+  conn(751, 148, "I");
+  arrow([[682, 166], [682, 180]], "No (2nd)", [708, 173]);
+  box(612, 180, 140, 40, ["Quick-reply menu:", "Plan trip · Points value · Booking"], { size: 8.1, fill: C.fs, stroke: C.fsS });
+  arrow([[682, 220], [682, 230]]);
+  diamond(682, 247, 100, 34, ["Picked?"]);
+  arrow([[732, 247], [751, 247], [751, 157]], "Yes", [744, 240], { anchor: "end" });
+  arrow([[682, 264], [682, 276]], "No (3rd)", [708, 271]);
+  conn(682, 284, "H", C.hitlS);
+
+  // ---- lower right: failsafe, dead-end check, human expert, legend
+  box(338, 304, 200, 56, ["FAILSAFE (any tool / API error):", "retry once → cached prices labelled", "“estimate” → still failing → H"], { fill: C.fs, stroke: C.fsS, size: 8.1 });
+  arrow([[320, 270], [338, 318]], null, null, { dash: "3 3", color: C.fsS, noHead: true });
+  box(550, 304, 202, 56, ["DEAD-END CHECK: every node exits to a", "next step, a loop, END or H · loops capped", "(max 2) · ≤ 4 exits per decision"], { fill: C.note, stroke: "#c3c8d6", size: 8.0 });
+
+  box(338, 376, 414, 62, ["H · HUMAN TRAVEL EXPERT (escalation inbox)", "Receives full context: slots, chosen plan, error log; user is told the ETA:", "“A travel expert will reply within 2 hours”. Expert books or refunds manually", "→ returns to Confirmation → END. Triggers: refunds, disputes, 3 misses, failures."], { fill: C.hitl, stroke: C.hitlS, size: 8.1 });
+
+  // legend
+  const ly = 456;
+  el("rect", { x: 338, y: ly, width: 414, height: 140, rx: 6, fill: "#fff", stroke: "#dfe3ec" });
+  text(350, ly + 13, ["LEGEND"], { size: 8, weight: 700, anchor: "start" });
+  const items = [
+    [() => el("rect", { x: 350, y: ly + 24, width: 24, height: 14, rx: 7, fill: C.end, stroke: C.endS }), "Start / end"],
+    [() => el("rect", { x: 350, y: ly + 46, width: 24, height: 14, rx: 3, fill: C.act, stroke: "#9aa6c4" }), "Bot action / tool call"],
+    [() => el("polygon", { points: `${362},${ly + 68} ${376},${ly + 75} ${362},${ly + 82} ${348},${ly + 75}`, fill: C.dec, stroke: C.gold }), "Decision (conditional)"],
+    [() => el("rect", { x: 350, y: ly + 90, width: 24, height: 14, rx: 3, fill: C.hitl, stroke: C.hitlS }), "Human-in-the-loop"],
+    [() => el("rect", { x: 350, y: ly + 112, width: 24, height: 14, rx: 3, fill: C.fs, stroke: C.fsS }), "Fallback / failsafe"],
+  ];
+  items.forEach(([draw, label], i) => { draw(); text(382, ly + 31 + i * 22, [label], { size: 8.2, anchor: "start" }); });
+  el("rect", { x: 540, y: ly + 24, width: 24, height: 14, rx: 3, fill: "none", stroke: C.navy, "stroke-dasharray": "4 3" });
+  text(572, ly + 31, ["Retrieval pipeline"], { size: 8.2, anchor: "start" });
+  conn(552, ly + 53, "A");
+  text(572, ly + 53, ["Jump connector (A · I · H)"], { size: 8.2, anchor: "start" });
+  el("polyline", { points: `540,${ly + 75} 564,${ly + 75}`, stroke: C.line, "stroke-width": 1.1, "marker-end": "url(#ar)" });
+  text(572, ly + 75, ["Flow  ·  “loop” = capped cycle"], { size: 8.2, anchor: "start" });
+  tag(546, ly + 91, "S1");
+  text(572, ly + 97, ["Scenario path (see §1)"], { size: 8.2, anchor: "start" });
+  text(540, ly + 119, ["Every bot turn ends in a CTA: Plan · Book · Change"], { size: 8.2, anchor: "start", weight: 600 });
+})();
+</script>
+</body>
+</html>

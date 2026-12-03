@@ -17,6 +17,10 @@ PointPilot is an AI agent that does all of it in one conversation:
 > Example: 3 lakh HDFC Infinia points, Delhi → Hanoi, 2 people, 7 nights, 5★.
 > PointPilot transfers 54k points to Air India for the flights (₹2.13/pt instead of ₹1 in the portal) and books the hotel through SmartBuy. That covers a ₹2.37 lakh trip for ₹12k in taxes, uses 73k fewer points than the portal, and leaves 1.37 lakh points.
 
+## Submission docs
+
+- **Submission-3, Design the Conversation Flow:** [docs/Submission-3_Conversation-Flow_PointPilot.pdf](docs/Submission-3_Conversation-Flow_PointPilot.pdf) (source: `docs/submission-3.html`)
+
 ## Run it
 
 ```bash
